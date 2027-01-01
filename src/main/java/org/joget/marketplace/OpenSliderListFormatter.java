@@ -12,6 +12,7 @@ import org.joget.apps.datalist.model.DataListColumn;
 import org.joget.apps.datalist.model.DataListColumnFormatDefault;
 import org.joget.apps.datalist.service.DataListService;
 import org.joget.commons.util.LogUtil;
+import org.joget.commons.util.StringUtil;
 import org.joget.plugin.base.PluginManager;
 import org.joget.workflow.util.WorkflowUtil;
 
@@ -28,7 +29,7 @@ public class OpenSliderListFormatter extends DataListColumnFormatDefault {
 
     @Override
     public String getVersion() {
-        return "8.0.6";
+        return "8.0.8";
     }
 
     @Override
@@ -108,7 +109,8 @@ public class OpenSliderListFormatter extends DataListColumnFormatDefault {
                 String replacement;
 
                 if (columnValue != null && !columnValue.toString().trim().isEmpty()) {
-                    replacement = columnValue.toString();
+                    //read straight from the row, so not cleaned by the list like "value" is
+                    replacement = StringUtil.stripHtmlRelaxed(columnValue.toString());
                 } else if (value != null && !value.toString().trim().isEmpty()) {
                     // Use current column value as fallback
                     replacement = value.toString();
@@ -289,6 +291,7 @@ public class OpenSliderListFormatter extends DataListColumnFormatDefault {
 
                     if (isValid) {
                         String val = DataListService.evaluateColumnValueFromRow(row, columns[i]).toString();
+                        val = onClickText(val);
                         url += val + ";";
                         //url += getValue(row, columns[i]) + ";";
                         url = url.substring(0, url.length() - 1);
@@ -300,7 +303,7 @@ public class OpenSliderListFormatter extends DataListColumnFormatDefault {
         String displayStyle = getProperty("link-css-display-type").toString();
         displayStyle += " noAjax no-close";
 
-        String tabTitle = getTabName(dataList, row, value).replace("'", "\\'");
+        String tabTitle = onClickText(plainText(getTabName(dataList, row, value)));
         String onClick = isOpenInTop()
                 ? "return osOpenSliderTop('" + url + "', '" + tabTitle + "', '" + TOP_TEMPLATE_ID + "')"
                 : "openSlider('" + url + "', '" + tabTitle + "')";
@@ -325,6 +328,28 @@ public class OpenSliderListFormatter extends DataListColumnFormatDefault {
      */
     public static String topSliderHolder(String id, String sliderHtml) {
         return "<script type=\"application/json\" id=\"" + id + "\">" + jsonString(sliderHtml) + "</script>";
+    }
+
+    /** Text without tags, for the slider's tab name. */
+    static String plainText(String value) {
+        return StringUtil.unescapeString(StringUtil.stripAllHtmlTag(value, false), StringUtil.TYPE_HTML, null).trim();
+    }
+
+    /**
+     * Text for a quoted JavaScript string inside an onClick attribute. Quotes, backslashes, tags and
+     * entities become unicode escapes, so a value (e.g. a title such as 27" monitor) can't end the string or
+     * the attribute, yet the script receives it unchanged.
+     */
+    static String onClickText(String value) {
+        StringBuilder sb = new StringBuilder();
+        for (char c : value.toCharArray()) {
+            if (c < 0x20 || "'\"\\<>&`\u2028\u2029".indexOf(c) != -1) {
+                sb.append(String.format("\\u%04x", (int) c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     /** A JSON string literal; every "<" is escaped so nothing can close the script element early. */
