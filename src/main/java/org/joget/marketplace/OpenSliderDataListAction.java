@@ -36,7 +36,7 @@ public class OpenSliderDataListAction extends DataListActionDefault implements D
 
     @Override
     public String getVersion() {
-        return "8.0.6";
+        return "8.0.8";
     }
 
     @Override
